@@ -1,12 +1,13 @@
 # Android Security Monitor
 
-A privacy-first Android security indicator monitor built with Kotlin, Jetpack Compose and WorkManager. It is an indicator tool, not a full antivirus product and does not guarantee malware detection.
+A privacy-first Android security indicator monitor built with Kotlin, Jetpack Compose, Android SQLite and WorkManager. It is an indicator tool, not a full antivirus product and does not guarantee malware detection.
 
 ## Current capabilities
 - Local checks for a small set of root indicators, test-keys, screen-lock state, ADB and Developer Options.
 - Overview of launchable apps and their package metadata / granted permissions. It does not use `QUERY_ALL_PACKAGES`.
 - Optional WorkManager checks (approximately every 12 hours; Android may delay them).
-- Duplicate-alert suppression and local alert history.
+- Duplicate-alert suppression and scan alert history stored in an app-private SQLite database.
+- Lightweight monitoring settings stored locally in Android SharedPreferences.
 - In-app privacy explanation and local-data deletion.
 
 ## Build
