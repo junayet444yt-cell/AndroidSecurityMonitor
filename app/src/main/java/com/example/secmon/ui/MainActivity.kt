@@ -80,8 +80,8 @@ fun Home(vm: MainViewModel = viewModel()) {
         if (granted) vm.monitor(true)
     }
     Column(Modifier.safeDrawingPadding().padding(horizontal = 16.dp)) {
-        TabRow(tab) {
-            listOf("Status", "Apps", "History", "Privacy", "Settings").forEachIndexed { i, t ->
+        ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
+            listOf("Status", "Apps", "History", "Privacy", "Settings", "Studio").forEachIndexed { i, t ->
                 Tab(tab == i, { tab = i }, text = { Text(t) })
             }
         }
@@ -126,7 +126,7 @@ fun Home(vm: MainViewModel = viewModel()) {
                     item { Text("You can stop monitoring and delete locally stored history from Settings. Uninstalling the app also removes its private app data.") }
                     item { Text("Root checks use limited indicators and can miss hidden or temporary root. A finding is not proof of malware.") }
                 }
-                else -> {
+                4 -> {
                     item { Text("Settings", style = MaterialTheme.typography.titleLarge) }
                     item { Text("Optional background security checks run about every 12 hours. Android may delay scheduled work.") }
                     item {
@@ -143,6 +143,7 @@ fun Home(vm: MainViewModel = viewModel()) {
                     item { Text("Notification permission is used only to show security alerts. If denied, scheduled checks may still run but alerts cannot be displayed.") }
                     item { OutlinedButton(onClick = { vm.delete() }) { Text("Stop monitoring & delete local data") } }
                 }
+                else -> { item { ApkStudioHome() } }
             }
         }
     }
