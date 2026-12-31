@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
-val keys = rootProject.file("keystore.properties")
+val keystoreFile = rootProject.file("keystore.properties")
 android {
     namespace = "com.example.secmon"
     compileSdk = 36
@@ -15,8 +15,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
     }
-    if (keys.exists()) {
-        val p = Properties().apply { keys.inputStream().use { load(it) } }
+    if (keystoreFile.exists()) {
+        val p = Properties().apply { keystoreFile.inputStream().use { load(it) } }
         signingConfigs.create("release") {
             storeFile = rootProject.file(p.getProperty("storeFile"))
             storePassword = p.getProperty("storePassword")
