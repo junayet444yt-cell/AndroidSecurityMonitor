@@ -3,6 +3,10 @@ package com.example.secmon.ui
 import android.Manifest
 import android.app.Application
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.PermissionInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -11,13 +15,17 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
@@ -96,14 +104,15 @@ fun Home(vm: MainViewModel = viewModel()) {
                     item { Text("These checks identify limited security indicators. They do not certify that a device is malware-free.") }
                 }
                 1 -> {
-                    if (vm.apps.isEmpty()) item { Text("Run a scan to list launchable apps.") }
-                    items(vm.apps, key = { it.pkg }) { app ->
-                        val detail = (listOf("${app.pkg}, version ${app.version}") + permissionNotes(app.granted) +
-                            app.granted.map { it.substringAfterLast('.') }).joinToString("\n")
-                        InfoCard(app.name, detail) {
-                            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.pkg}")))
-                        }
+                    item {
+                        Text("Installed apps", style = MaterialTheme.typography.titleLarge)
+                        Text("Tap an app to view its granted permissions.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    if (vm.apps.isEmpty()) item {
+                        Text("Run a scan to list launchable apps.")
+                        Button(onClick = { vm.scan() }, enabled = !vm.scanning) { Text(if (vm.scanning) "Scanning…" else "Scan apps") }
+                    }
+                    items(vm.apps, key = { it.pkg }) { app -> AppCard(app) }
                 }
                 2 -> {
                     if (vm.history.isEmpty()) item { Text("No alerts yet.") }
@@ -121,11 +130,11 @@ fun Home(vm: MainViewModel = viewModel()) {
                     item { Text("Settings", style = MaterialTheme.typography.titleLarge) }
                     item { Text("Optional background security checks run about every 12 hours. Android may delay scheduled work.") }
                     item {
-                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Background monitoring", modifier = Modifier.weight(1f))
                             Switch(checked = vm.monitoring, onCheckedChange = { on ->
                                 if (!on) vm.monitor(false)
-                                else if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                else if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                                     ask.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 } else vm.monitor(true)
                             })
@@ -137,6 +146,76 @@ fun Home(vm: MainViewModel = viewModel()) {
             }
         }
     }
+}
+
+@Composable
+private fun AppCard(app: AppInfo) {
+    val context = LocalContext.current
+    val pm = context.packageManager
+    var expanded by remember(app.pkg) { mutableStateOf(false) }
+    val iconBitmap = remember(app.pkg) {
+        runCatching {
+            val drawable = pm.getApplicationIcon(app.pkg)
+            val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: 96
+            val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: 96
+            Bitmap.createBitmap(width.coerceAtMost(256), height.coerceAtMost(256), Bitmap.Config.ARGB_8888).also { bitmap ->
+                drawable.setBounds(0, 0, bitmap.width, bitmap.height)
+                drawable.draw(Canvas(bitmap))
+            }.asImageBitmap()
+        }.getOrNull()
+    }
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = { expanded = !expanded },
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (iconBitmap != null) {
+                    Image(iconBitmap, contentDescription = "${app.name} app icon", modifier = Modifier.size(48.dp))
+                } else {
+                    Surface(modifier = Modifier.size(48.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Box(contentAlignment = Alignment.Center) { Text(app.name.take(1).uppercase(), style = MaterialTheme.typography.titleLarge) }
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(app.name, style = MaterialTheme.typography.titleMedium)
+                    Text("Version ${app.version}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(app.pkg, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Text(if (expanded) "▲" else "▼", color = MaterialTheme.colorScheme.primary)
+            }
+            if (expanded) {
+                HorizontalDivider()
+                Text("Granted permissions (${app.granted.size})", style = MaterialTheme.typography.titleSmall)
+                if (app.granted.isEmpty()) Text("No granted permissions were reported.")
+                else {
+                    val groups = app.granted.groupBy { permissionCategory(pm, it) }
+                    listOf("Dangerous", "Normal", "Special / other").forEach { group ->
+                        val names = groups[group].orEmpty().sorted()
+                        if (names.isNotEmpty()) {
+                            Text("$group (${names.size})", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                            names.forEach { permission -> Text("• ${permission.substringAfterLast('.')}", style = MaterialTheme.typography.bodySmall) }
+                        }
+                    }
+                }
+                TextButton(onClick = {
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.pkg}")))
+                }) { Text("Open Android app settings") }
+            }
+        }
+    }
+}
+
+private fun permissionCategory(pm: PackageManager, permission: String): String {
+    return runCatching {
+        val level = pm.getPermissionInfo(permission, 0).protectionLevel
+        when (level and PermissionInfo.PROTECTION_MASK_BASE) {
+            PermissionInfo.PROTECTION_DANGEROUS -> "Dangerous"
+            PermissionInfo.PROTECTION_NORMAL -> if (level and PermissionInfo.PROTECTION_FLAG_APPOP != 0) "Special / other" else "Normal"
+            else -> "Special / other"
+        }
+    }.getOrDefault("Special / other")
 }
 
 @Composable
