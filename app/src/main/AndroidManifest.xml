@@ -6,7 +6,7 @@
         <package android:name="me.weishu.kernelsu"/>
         <package android:name="me.bmax.apatch"/>
     </queries>
-    <application android:label="Android Security Monitor" android:icon="@android:drawable/ic_lock_lock"
+    <application android:label="Android Security Monitor" android:icon="@drawable/ic_launcher"
         android:allowBackup="false" android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".ui.MainActivity" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
